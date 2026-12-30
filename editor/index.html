@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Alerta Via: editor do mapa</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0b1118">
+<link rel="icon" href="../icone.png">
+<link rel="stylesheet" href="libs/maplibre-gl.css">
+<link rel="stylesheet" href="editor.css">
+</head>
+<body>
+<header>
+  <img src="../icone.png" alt="" width="36" height="36">
+  <h1>Alerta Via <span>editor do mapa</span></h1>
+  <form id="busca" role="search">
+    <input id="lugar" type="search" placeholder="Buscar endereço ou cidade" aria-label="Buscar endereço ou cidade" autocomplete="off">
+    <button>Buscar</button>
+    <ul id="achados" hidden></ul>
+  </form>
+  <button id="novo" class="forte" type="button">Novo ponto</button>
+</header>
+<div id="corpo">
+  <div id="mapa"></div>
+  <p id="dica" role="status"></p>
+  <aside>
+    <section id="inicio">
+      <div id="entrar">
+        <h2>Entrar no grupo</h2>
+        <p>Digite o código que aparece no celular, em <b>Ajustes</b>, no grupo. O que você editar aqui vai para todos que têm esse código.</p>
+        <form id="acesso">
+          <label>Código do grupo <input id="codigo" autocomplete="off" spellcheck="false" placeholder="XXXX-XXXX-XXXX"></label>
+          <label>Seu nome, se quiser <input id="nome" maxlength="20" autocomplete="off"></label>
+          <label class="linha"><input id="lembrar" type="checkbox"> Lembrar neste computador</label>
+          <p class="erro" id="erro" role="alert"></p>
+          <button class="forte">Entrar</button>
+        </form>
+        <p class="fraco">Ainda não tem grupo? No celular, abra <b>Ajustes</b> e toque em <b>Criar um grupo</b>.</p>
+      </div>
+      <div id="dentro" hidden>
+        <h2>Grupo <span id="qual"></span></h2>
+        <p id="estado" role="status"></p>
+        <button id="sair" type="button">Sair do grupo</button>
+      </div>
+      <h2>Mostrar no mapa</h2>
+      <div id="filtros" class="opcoes"></div>
+      <div id="recentes" hidden><h2>Últimas mudanças do grupo</h2><ol id="lista"></ol></div>
+    </section>
+    <section id="edicao" hidden>
+      <h2 id="titulo" tabindex="-1"></h2>
+      <p id="origem" class="fraco"></p>
+      <h3>O que é</h3><div id="tipos" class="opcoes"></div>
+      <div id="limites"><h3>Velocidade</h3><div id="velocidades" class="opcoes"></div></div>
+      <h3>Para quem vale</h3><div id="sentidos" class="opcoes"></div>
+      <div id="direcao">
+        <p><b id="seta"></b> <span id="para"></span></p>
+        <div class="opcoes"><button id="apontar" type="button">Apontar no mapa</button><button id="inverter" type="button">Inverter</button></div>
+        <label>Ajuste fino <input id="graus" type="range" min="0" max="359"></label>
+      </div>
+      <p class="fraco">Para mudar de lugar, arraste o ponto no mapa.</p>
+      <div id="acoes">
+        <p id="aviso" class="erro" role="alert"></p>
+        <button id="salvar" class="forte" type="button"></button>
+        <button id="cancelar" type="button">Cancelar</button>
+        <button id="excluir" class="perigo" type="button">Não existe</button>
+        <button id="original" type="button">Voltar ao original</button>
+      </div>
+    </section>
+  </aside>
+  <div id="recado" role="status" hidden><span></span><button type="button">Desfazer</button></div>
+</div>
+<script type="module" src="editor.js"></script>
+</body>
+</html>
