@@ -183,7 +183,25 @@ mapa.on('click', e => {
     .sort((a, b) => longe(a, e.point) - longe(b, e.point))[0];
   if (f) abrir(f); else if (atual && !mudou()) fechar();
 });
-mapa.on('contextmenu', e => { if (!mirar) criar({ lat: e.lngLat.lat, lon: e.lngLat.lng }); });
+
+// Botão direito: conferir o lugar no Google Maps antes de marcar.
+let clicado = null;
+function fecharMenu() { clicado = null; $('menu').hidden = true; }
+mapa.on('contextmenu', e => {
+  e.preventDefault(); if (mirar) return;
+  clicado = { lat: +e.lngLat.lat.toFixed(6), lon: +e.lngLat.lng.toFixed(6), sentido: SEM_SENTIDO };
+  const rua = ruaEm(clicado); if (rua?.unica) clicado.sentido = rua.sentido;
+  const t = kmDe(clicado), m = $('menu'); $('menu_km').textContent = t; $('menu_km').hidden = !t;
+  $('menu_rua').href = naRua(clicado); $('menu_satelite').href = noSatelite(clicado); m.hidden = false;
+  const c = $('mapa').getBoundingClientRect();
+  m.style.left = Math.max(4, Math.min(c.left + e.point.x, innerWidth - m.offsetWidth - 4)) + 'px'; m.style.top = Math.max(4, Math.min(c.top + e.point.y, innerHeight - m.offsetHeight - 4)) + 'px';
+  $('menu_novo').focus({ preventScroll: true });
+});
+mapa.on('movestart', fecharMenu);
+addEventListener('pointerdown', e => { if (!$('menu').contains(e.target)) fecharMenu(); });
+$('menu').oncontextmenu = e => e.preventDefault();
+$('menu_novo').onclick = () => { const { lat, lon } = clicado; fecharMenu(); criar({ lat, lon }); };
+$('menu_rua').onclick = $('menu_satelite').onclick = () => setTimeout(fecharMenu);
 const longe = (p, ponto) => { const q = mapa.project([p.lon, p.lat]); return Math.hypot(q.x - ponto.x, q.y - ponto.y); };
 
 /** A rua mais perto, pelo desenho do mapa: direção e se é de mão única. */
@@ -259,16 +277,20 @@ function mudarTipo(t) {
   trocar(m);
 }
 
+/** Google Maps em outra aba. Na rua, 25 m antes do ponto e olhando para onde o carro vai: a placa e o radar ficam à frente. */
+function naRua(p) {
+  const r = p.sentido * Math.PI / 180, antes = p.sentido < 0 ? 0 : 25 / 111195;
+  const olho = `${(p.lat - antes * Math.cos(r)).toFixed(6)},${(p.lon - antes * Math.sin(r) / Math.cos(p.lat * Math.PI / 180)).toFixed(6)}`;
+  return `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${encodeURIComponent(olho)}${p.sentido < 0 ? '' : `&heading=${p.sentido}`}`;
+}
+const noSatelite = p => `https://www.google.com/maps/@?api=1&map_action=map&center=${encodeURIComponent(`${p.lat},${p.lon}`)}&zoom=20&basemap=satellite`;
+
 function montar() {
   const p = atual, t = TIPOS[p.tipo], lombada = elevacao(p), rua = maoDupla(p), a = avisos.get(p.id);
   $('titulo').textContent = novo ? 'Novo ponto' : `${t.figura} ${t.nome}`.trim();
   $('origem').textContent = novo ? 'Escolha o que é e confira a direção.' : a ? `${a.apagado ? 'Excluído' : 'Marcado'}${a.autor ? ' por ' + a.autor : ''} em ${quando(a.visto)}.` : p.id[0] === 'd' ? 'Da lista oficial do DER-SP.' : 'Da base inicial (OpenStreetMap).';
   mostrarKm();
-  // Google Maps em outra aba. Na rua, 25 m antes do ponto e olhando para onde o carro vai: a placa e o radar ficam à frente.
-  const r = p.sentido * Math.PI / 180, antes = p.sentido < 0 ? 0 : 25 / 111195;
-  const olho = `${(p.lat - antes * Math.cos(r)).toFixed(6)},${(p.lon - antes * Math.sin(r) / Math.cos(p.lat * Math.PI / 180)).toFixed(6)}`;
-  $('na_rua').href = `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${encodeURIComponent(olho)}${p.sentido < 0 ? '' : `&heading=${p.sentido}`}`;
-  $('no_satelite').href = `https://www.google.com/maps/@?api=1&map_action=map&center=${encodeURIComponent(`${p.lat},${p.lon}`)}&zoom=20&basemap=satellite`;
+  $('na_rua').href = naRua(p); $('no_satelite').href = noSatelite(p);
   opcoes('tipos', NOMES.map(n => [`${TIPOS[n].figura} ${TIPOS[n].nome}`.trim(), p.tipo === n, () => mudarTipo(n)]));
   $('limites').hidden = !t.limite;
   const lista = [...new Set([0, ...VELOCIDADES, p.limite])].sort((x, y) => x - y);
@@ -316,7 +338,7 @@ $('original').onclick = () => gravar([[base.get(atual.id), false]], 'Voltou ao o
 addEventListener('beforeunload', e => { if (mudou()) e.preventDefault(); });
 addEventListener('keydown', e => {
   if (e.key !== 'Escape') return;
-  if (!$('achados').hidden) $('achados').hidden = true; else if (mirar) mirarPara(); else if (atual && !mudou()) fechar();
+  if (!$('menu').hidden) fecharMenu(); else if (!$('achados').hidden) $('achados').hidden = true; else if (mirar) mirarPara(); else if (atual && !mudou()) fechar();
 });
 
 // ---- Grupo no Firebase

@@ -54,3 +54,5 @@ form label{display:block;margin:10px 0}.linha{display:flex;gap:8px;align-items:c
  #dica,#recado{left:50%;max-width:92%}#recado{bottom:auto;top:60px}
 }
 #km{margin:2px 0;font-weight:600;color:#2fd6c3}#lista .km{color:#2fd6c3}
+#menu{position:fixed;z-index:9;min-width:190px;padding:6px;background:#151f29;border:1px solid #3b4d5d;border-radius:11px;box-shadow:0 8px 24px #0008}
+#menu p{margin:0;padding:6px 12px;font-weight:600;color:#2fd6c3}#menu button,#menu a{display:block;box-sizing:border-box;width:100%;padding:9px 12px;border:0;border-radius:8px;background:none;color:inherit;font:inherit;text-align:left;text-decoration:none}#menu button:hover,#menu a:hover{background:#22303d}
