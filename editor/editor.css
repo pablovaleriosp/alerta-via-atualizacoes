@@ -30,6 +30,7 @@ form label{display:block;margin:10px 0}.linha{display:flex;gap:8px;align-items:c
 .opcoes{display:flex;flex-wrap:wrap;gap:6px}
 .opcoes button{padding:6px 11px}
 .opcoes button[aria-pressed=true]{background:#134a45;border-color:#2fd6c3}
+#fotos{margin:8px 0}#fotos a{padding:6px 11px;border:1px solid #2b3d48;border-radius:9px;color:inherit;text-decoration:none;font-size:14px}#fotos a:hover{border-color:#2fd6c3}
 #direcao p{display:flex;align-items:center;gap:12px;margin:12px 0}
 #seta{width:44px;height:44px;border-radius:50%;background:#eef3f7}#seta canvas{width:44px!important;height:44px!important;display:block}
 #graus{width:100%;accent-color:#2fd6c3}
@@ -52,3 +53,4 @@ form label{display:block;margin:10px 0}.linha{display:flex;gap:8px;align-items:c
  #corpo{flex-direction:column}#mapa{flex:1 1 45%}aside{width:auto;flex:1 1 55%}
  #dica,#recado{left:50%;max-width:92%}#recado{bottom:auto;top:60px}
 }
+#km{margin:2px 0;font-weight:600;color:#2fd6c3}#lista .km{color:#2fd6c3}

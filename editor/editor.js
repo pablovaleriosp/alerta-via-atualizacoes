@@ -125,7 +125,7 @@ function figura(p, apagado) {
 const lembrado = JSON.parse(localStorage.getItem('lugar') || 'null');
 const mapa = new maplibre.Map({
   container: 'mapa', style: 'https://tiles.openfreemap.org/styles/liberty', center: lembrado?.centro ?? [-47.9, -15.8], zoom: lembrado?.zoom ?? 4,
-  dragRotate: false, pitchWithRotate: false, touchPitch: false, attributionControl: { compact: false },
+  dragRotate: false, pitchWithRotate: false, touchPitch: false, attributionControl: { compact: false, customAttribution: 'Radares e km: DER-SP (CC BY 4.0), adaptado' },
 });
 mapa.touchZoomRotate.disableRotation(); mapa.keyboard.disableRotation();
 mapa.addControl(new maplibre.NavigationControl({ showCompass: false }), 'top-left');
@@ -166,7 +166,7 @@ mapa.on('load', () => {
   const solto = { 'icon-allow-overlap': true, 'icon-ignore-placement': true, 'symbol-sort-key': ['get', 'ordem'] };
   mapa.addLayer({ id: 'setas', type: 'symbol', source: 'pontos', filter: ['!=', ['get', 'seta'], ''], layout: { ...solto, 'icon-image': ['get', 'seta'], 'icon-rotate': ['get', 'sentido'], 'icon-rotation-alignment': 'map' } });
   mapa.addLayer({ id: 'pontos', type: 'symbol', source: 'pontos', layout: { ...solto, 'icon-image': ['get', 'figura'] } });
-  pronto = true; pintar();
+  pronto = true; pintar(); mapa.fire('pontos-prontos');
 });
 mapa.on('moveend', () => {
   const c = mapa.getCenter();
@@ -262,7 +262,13 @@ function mudarTipo(t) {
 function montar() {
   const p = atual, t = TIPOS[p.tipo], lombada = elevacao(p), rua = maoDupla(p), a = avisos.get(p.id);
   $('titulo').textContent = novo ? 'Novo ponto' : `${t.figura} ${t.nome}`.trim();
-  $('origem').textContent = novo ? 'Escolha o que é e confira a direção.' : a ? `${a.apagado ? 'Excluído' : 'Marcado'}${a.autor ? ' por ' + a.autor : ''} em ${quando(a.visto)}.` : 'Da base inicial (OpenStreetMap).';
+  $('origem').textContent = novo ? 'Escolha o que é e confira a direção.' : a ? `${a.apagado ? 'Excluído' : 'Marcado'}${a.autor ? ' por ' + a.autor : ''} em ${quando(a.visto)}.` : p.id[0] === 'd' ? 'Da lista oficial do DER-SP.' : 'Da base inicial (OpenStreetMap).';
+  mostrarKm();
+  // Google Maps em outra aba. Na rua, 25 m antes do ponto e olhando para onde o carro vai: a placa e o radar ficam à frente.
+  const r = p.sentido * Math.PI / 180, antes = p.sentido < 0 ? 0 : 25 / 111195;
+  const olho = `${(p.lat - antes * Math.cos(r)).toFixed(6)},${(p.lon - antes * Math.sin(r) / Math.cos(p.lat * Math.PI / 180)).toFixed(6)}`;
+  $('na_rua').href = `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${encodeURIComponent(olho)}${p.sentido < 0 ? '' : `&heading=${p.sentido}`}`;
+  $('no_satelite').href = `https://www.google.com/maps/@?api=1&map_action=map&center=${encodeURIComponent(`${p.lat},${p.lon}`)}&zoom=20&basemap=satellite`;
   opcoes('tipos', NOMES.map(n => [`${TIPOS[n].figura} ${TIPOS[n].nome}`.trim(), p.tipo === n, () => mudarTipo(n)]));
   $('limites').hidden = !t.limite;
   const lista = [...new Set([0, ...VELOCIDADES, p.limite])].sort((x, y) => x - y);
@@ -406,7 +412,8 @@ function recentes() {
     const nome = texto('span', `${t.figura} ${t.nome}${a.limite ? ' ' + a.limite : ''}`.trim());
     if (a.apagado || venceu) nome.append(texto('i', a.apagado ? 'excluído' : 'venceu'));
     const rua = texto('small', ruas[lugarDe(a)] ?? '', 'rua'); rua.dataset.lugar = lugarDe(a);
-    b.append(nome, rua, texto('small', [new Date(a.visto).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }), a.autor, a.apagado || a.sentido >= 0 || !elevacao(a) ? '' : 'sem direção', comparar(a)].filter(Boolean).join(' · ')));
+    const km = kmDe(a);
+    b.append(nome, rua, ...(km ? [texto('small', km, 'km')] : []), texto('small', [new Date(a.visto).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }), a.autor, a.apagado || a.sentido >= 0 || !elevacao(a) ? '' : 'sem direção', comparar(a)].filter(Boolean).join(' · ')));
     b.onclick = () => { if (pendente()) return; mapa.jumpTo({ center: [a.lon, a.lat], zoom: Math.max(mapa.getZoom(), 16) }); abrir(a); };
     li.append(b); itens.push(li);
   }
@@ -438,6 +445,93 @@ async function nomearRuas() {
   nomeando = false;
 }
 
+// ---- Quilômetro da rodovia (km.txt, feito por base/quilometros.py)
+
+const trechos = [], placas = new Map(), acertos = new Map();
+const kmTexto = n => n.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1, useGrouping: false });
+
+/** Da conta oficial para o número da placa. `certo`: há placa por perto confirmando. */
+function pelaPlaca(rodovia, km) {
+  const c = acertos.get(rodovia) ?? []; let a, b;
+  for (const x of c) if (x[0] <= km) a = x; else { b = x; break; }
+  const certo = Math.min(a ? km - a[0] : 99, b ? b[0] - km : 99) < 3;
+  if (a && b && b[0] - a[0] <= 10) return { km: km + a[1] + (b[1] - a[1]) * (km - a[0]) / (b[0] - a[0]), certo };
+  const p = !b || a && km - a[0] < b[0] - km ? a : b;
+  return { km: p ? km + p[1] * Math.max(0, 1 - Math.abs(p[0] - km) / 5) : km, certo };
+}
+
+/** Distância do ponto à linha, em metros, e em que fração do comprimento dela. */
+function naLinha(lat, lon, g) {
+  const c = Math.cos(lat * Math.PI / 180); let longe = Infinity, onde = 0, soma = 0;
+  for (let i = 1; i < g.length; i++) {
+    const [y, x] = g[i - 1], dx = (g[i][1] - x) * c, dy = g[i][0] - y, m = Math.hypot(dx, dy), px = (lon - x) * c, py = lat - y;
+    const q = m ? Math.max(0, Math.min(1, (px * dx + py * dy) / (m * m))) : 0, d = 111195 * Math.hypot(px - q * dx, py - q * dy);
+    if (d < longe) { longe = d; onde = soma + q * m; }
+    soma += m;
+  }
+  return [longe, onde / (soma || 1)];
+}
+
+/** "SP-270, km 101,5"; vazio fora de rodovia ou onde não se sabe. */
+function kmDe(p) {
+  let melhor = null;
+  for (const t of trechos) {
+    if (p.lat < t.s || p.lat > t.n || p.lon < t.o || p.lon > t.l) continue;
+    const [d, q] = naLinha(p.lat, p.lon, t.g);
+    if (d < 45 && (!melhor || d < melhor.d)) melhor = { d, rodovia: t.rodovia, ...pelaPlaca(t.rodovia, t.a + (t.b - t.a) * q) };
+  }
+  if (!melhor) for (const [rodovia, l] of placas) {   // entre duas placas seguidas da mesma rodovia
+    const perto = l.filter(x => Math.abs(x.lat - p.lat) < .015 && Math.abs(x.lon - p.lon) < .015);
+    for (const a of perto) for (const b of perto) {
+      if (b.km !== a.km + 1) continue;
+      const g = [[a.lat, a.lon], [b.lat, b.lon]], m = 111195 * Math.hypot(b.lat - a.lat, (b.lon - a.lon) * Math.cos(p.lat * Math.PI / 180)), [d, q] = naLinha(p.lat, p.lon, g);
+      if (m > 600 && m < 1500 && d < 120 && q > 0 && q < 1 && (!melhor || d < melhor.d)) melhor = { d, rodovia, km: a.km + q, certo: true };
+    }
+  }
+  return !melhor ? '' : `${melhor.rodovia}, ${melhor.certo ? 'km ' + kmTexto(melhor.km) : 'perto do km ' + Math.round(melhor.km)}`;
+}
+
+async function carregarKm() {
+  const r = await fetch('km.txt'); if (!r.ok) throw Error(r.status);
+  const nomes = [];
+  for (const linha of (await r.text()).split('\n')) {
+    const [tipo, rodovia, ...v] = linha.split(','), n = v.map(Number);
+    if (tipo === 'C') acertos.set(rodovia, n.reduce((l, x, i) => (i % 2 ? l.at(-1).push(x) : l.push([x]), l), []));
+    else if (tipo === 'M') { if (!placas.has(rodovia)) placas.set(rodovia, []); placas.get(rodovia).push({ km: n[0], lat: n[1] / 1e5, lon: n[2] / 1e5 }); }
+    else if (tipo === 'T') {
+      const g = []; let y = 0, x = 0;
+      for (let i = 2; i < n.length; i += 2) g.push([(y += n[i]) / 1e5, (x += n[i + 1]) / 1e5]);
+      const ys = g.map(p => p[0]), xs = g.map(p => p[1]), f = .001;
+      trechos.push({ rodovia, a: n[0], b: n[1], g, s: Math.min(...ys) - f, n: Math.max(...ys) + f, o: Math.min(...xs) - f, l: Math.max(...xs) + f });
+    }
+  }
+  const marcar = (km, lat, lon) => nomes.push({ type: 'Feature', geometry: { type: 'Point', coordinates: [lon, lat] }, properties: { km: `km ${km}`, dez: km % 10 === 0 } });
+  for (const t of trechos) {   // anda pelo trecho e marca onde o número da placa vira
+    let soma = 0; const m = t.g.map((p, i) => soma += i ? Math.hypot(p[0] - t.g[i - 1][0], (p[1] - t.g[i - 1][1]) * Math.cos(p[0] * Math.PI / 180)) : 0);
+    const passos = Math.max(1, Math.ceil((t.b - t.a) / .05)); let antes = null, i = 1;
+    for (let k = 0; k <= passos; k++) {
+      const q = k / passos, km = Math.floor(pelaPlaca(t.rodovia, t.a + (t.b - t.a) * q).km + 1e-6);
+      if (antes !== null && km > antes || k === 0 && Number.isInteger(t.a) && !acertos.has(t.rodovia)) {
+        while (i < m.length - 1 && m[i] < q * soma) i++;
+        const u = m[i] > m[i - 1] ? (q * soma - m[i - 1]) / (m[i] - m[i - 1]) : 0, a = t.g[i - 1], b = t.g[i];
+        marcar(km, a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u);
+      }
+      antes = km;
+    }
+  }
+  for (const l of placas.values()) for (const p of l) marcar(p.km, p.lat, p.lon);
+  const desenharKm = () => {
+    mapa.addSource('km', { type: 'geojson', data: { type: 'FeatureCollection', features: nomes } });
+    for (const [id, filtro, zoom] of [['km-dez', true, 10], ['km-um', false, 12]]) mapa.addLayer({ id, type: 'symbol', source: 'km', minzoom: zoom, filter: ['==', ['get', 'dez'], filtro],
+      layout: { 'text-field': ['get', 'km'], 'text-font': ['Noto Sans Bold'], 'text-size': 12, 'text-anchor': 'bottom', 'text-offset': [0, -.5], 'text-padding': 6 },
+      paint: { 'text-color': '#0b5d3b', 'text-halo-color': '#fff', 'text-halo-width': 2 } }, 'setas');
+  };
+  if (pronto) desenharKm(); else mapa.once('pontos-prontos', desenharKm);
+  mostrarKm(); if (codigo) recentes();
+}
+
+function mostrarKm() { const t = atual ? kmDe(atual) : ''; $('km').textContent = t; $('km').hidden = !t; }
+
 // ---- Filtros e busca
 
 const FILTROS = { radares: 'Radares', lombadas: 'Lombadas', pedagios: 'Pedágios', temporarios: 'Temporários', excluidos: 'Excluídos' };
@@ -468,5 +562,6 @@ filtros(); dica();
 $('nome').value = localStorage.getItem('nome') ?? '';
 if (localStorage.getItem('codigo')) { $('codigo').value = localStorage.getItem('codigo'); $('lembrar').checked = true; $('acesso').requestSubmit(); }
 lerBase().then(() => { pintar(); if (codigo) recentes(); }).catch(e => { console.error(e); $('dica').textContent = 'Não consegui carregar os pontos. Atualize a página.'; });
+carregarKm().catch(e => console.warn('quilômetros', e));   // sem eles, o editor continua servindo
 setInterval(() => { if (!document.hidden) pintar(); }, 60000);   // os temporários vencem
-if (testar) window.teste = { mapa, base, avisos: () => avisos, tela: () => naTela, atual: () => atual, ruaEm };
+if (testar) window.teste = { mapa, base, avisos: () => avisos, tela: () => naTela, atual: () => atual, ruaEm, kmDe, trechos, abrir };
