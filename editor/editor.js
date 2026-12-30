@@ -191,7 +191,7 @@ function ruaEm(onde) {
   const camadas = mapa.getStyle().layers.filter(c => c['source-layer'] === 'transportation' && c.type === 'line').map(c => c.id);
   const q = mapa.project([onde.lon, onde.lat]), R = 25; let melhor = null;
   for (const f of mapa.queryRenderedFeatures([[q.x - R, q.y - R], [q.x + R, q.y + R]], { layers: camadas })) {
-    if (/rail|path|pier|ferry|transit|aerialway/.test(f.properties.class)) continue;
+    if (/rail|path|pier|ferry|transit|aerialway|busway/.test(f.properties.class)) continue;
     for (const linha of f.geometry.type === 'LineString' ? [f.geometry.coordinates] : f.geometry.type === 'MultiLineString' ? f.geometry.coordinates : [])
       for (let i = 1; i < linha.length; i++) {
         const a = mapa.project(linha[i - 1]), b = mapa.project(linha[i]), dx = b.x - a.x, dy = b.y - a.y, d2 = dx * dx + dy * dy;
