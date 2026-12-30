@@ -361,7 +361,7 @@ $('acesso').onsubmit = async e => {
   } catch (x) { console.error(x); if (!codigo) { parar?.(); $('erro').textContent = 'Não consegui entrar. Confira a internet e tente de novo.'; } }
   b.disabled = false; b.textContent = 'Entrar';
 };
-$('sair').onclick = () => { localStorage.removeItem('codigo'); $('codigo').value = ''; $('lembrar').checked = false; sair(); };
+$('sair').onclick = () => { localStorage.removeItem('codigo'); localStorage.removeItem('ruas'); for (const k in ruas) delete ruas[k]; $('codigo').value = ''; $('lembrar').checked = false; sair(); };
 
 let desfazer = null, relogio = 0;
 /** [mudancas]: pares de ponto e se foi apagado. Uma conta só: ou vão todas, ou nenhuma. */
@@ -382,16 +382,60 @@ function recado(texto) {
 }
 $('recado').lastElementChild.onclick = () => { if (!pendente()) gravar(desfazer, 'Desfeito.', true); };
 
+const paraQuem = p => p.sentido === SEM_SENTIDO ? 'direção não informada' : p.sentido === AMBOS ? (elevacao(p) ? 'qualquer direção' : 'os dois sentidos') : maoDupla(p) ? 'os dois sentidos da rua' : 'para o ' + direcao(p.sentido);
+/** O que há de diferente do ponto que vem com o aplicativo. */
+function comparar(a) {
+  const b = base.get(a.id);
+  if (!b) return a.id[0] !== 'u' ? '' : a.apagado ? 'Marcado pelo grupo e depois excluído' : 'Marcado pelo grupo';
+  if (a.apagado) return 'Já vinha no aplicativo';
+  const d = [];
+  if (a.tipo !== b.tipo) d.push(TIPOS[b.tipo].nome.toLowerCase());
+  if (a.limite !== b.limite) d.push(b.limite ? b.limite + ' km/h' : 'sem velocidade');
+  if (paraQuem(a) !== paraQuem(b)) d.push(paraQuem(b));
+  return d.length ? 'Original: ' + d.join(', ') : 'Igual ao original';
+}
+
+let todas = false;
 function recentes() {
-  const l = [...avisos.values()].sort((a, b) => b.visto - a.visto).slice(0, 15);
-  $('recentes').hidden = !l.length;
-  $('lista').replaceChildren(...l.map(a => {
-    const li = document.createElement('li'), b = document.createElement('button'), s = document.createElement('small'), t = TIPOS[a.tipo];
-    b.type = 'button'; b.textContent = `${t.figura} ${t.nome}${a.limite ? ' ' + a.limite : ''}${a.apagado ? ', excluído' : ''}`.trim();
-    s.textContent = `${quando(a.visto)}${a.autor ? ', ' + a.autor : ''}`; b.append(s);
-    b.onclick = () => { mapa.jumpTo({ center: [a.lon, a.lat], zoom: Math.max(mapa.getZoom(), 16) }); abrir(a); };
-    li.append(b); return li;
-  }));
+  const tudo = [...avisos.values()].sort((a, b) => b.visto - a.visto), l = todas ? tudo : tudo.slice(0, 15), itens = []; let dia = '';
+  const texto = (marca, t, classe = '') => { const e = document.createElement(marca); e.textContent = t; e.className = classe; return e; };
+  for (const a of l) {
+    const t = TIPOS[a.tipo], venceu = !a.apagado && !vale(a, Date.now()), d = new Date(a.visto).toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
+    if (d !== dia) itens.push(texto('li', dia = d, 'dia'));
+    const li = document.createElement('li'), b = document.createElement('button'); b.type = 'button';
+    const nome = texto('span', `${t.figura} ${t.nome}${a.limite ? ' ' + a.limite : ''}`.trim());
+    if (a.apagado || venceu) nome.append(texto('i', a.apagado ? 'excluído' : 'venceu'));
+    const rua = texto('small', ruas[lugarDe(a)] ?? '', 'rua'); rua.dataset.lugar = lugarDe(a);
+    b.append(nome, rua, texto('small', [new Date(a.visto).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }), a.autor, a.apagado || a.sentido >= 0 || !elevacao(a) ? '' : 'sem direção', comparar(a)].filter(Boolean).join(' · ')));
+    b.onclick = () => { if (pendente()) return; mapa.jumpTo({ center: [a.lon, a.lat], zoom: Math.max(mapa.getZoom(), 16) }); abrir(a); };
+    li.append(b); itens.push(li);
+  }
+  $('recentes').hidden = !l.length; $('lista').replaceChildren(...itens);
+  $('mais').hidden = tudo.length <= 15; $('mais').textContent = todas ? 'Mostrar só as últimas' : `Mostrar todas (${tudo.length})`;
+  nomearRuas();
+}
+$('mais').onclick = () => { todas = !todas; recentes(); };
+
+// Nome da rua de cada mudança, do OpenStreetMap: um pedido por segundo, como o serviço pede, e guardado neste navegador.
+const lugarDe = p => `${p.lat.toFixed(5)},${p.lon.toFixed(5)}`;
+const ruas = JSON.parse(localStorage.getItem('ruas') || '{}');
+let nomeando = false;
+async function nomearRuas() {
+  if (nomeando) return;
+  nomeando = true;
+  try {
+    for (let e; (e = [...document.querySelectorAll('#lista .rua')].find(x => !(x.dataset.lugar in ruas)));) {
+      const onde = e.dataset.lugar, [lat, lon] = onde.split(',');
+      const r = await fetch('https://nominatim.openstreetmap.org/reverse?' + new URLSearchParams({ format: 'jsonv2', zoom: 17, 'accept-language': 'pt-BR', lat, lon }));
+      if (!r.ok) throw Error(r.status);
+      const a = (await r.json()).address ?? {};
+      ruas[onde] = [a.road, a.suburb, a.city ?? a.town ?? a.village ?? a.municipality].filter(Boolean).join(', ');
+      localStorage.setItem('ruas', JSON.stringify(ruas));
+      for (const x of document.querySelectorAll('#lista .rua')) if (x.dataset.lugar === onde) x.textContent = ruas[onde];
+      await new Promise(f => setTimeout(f, 1100));
+    }
+  } catch (x) { console.warn('nomes das ruas', x); }   // sem o nome, a lista continua servindo
+  nomeando = false;
 }
 
 // ---- Filtros e busca
@@ -423,6 +467,6 @@ addEventListener('click', e => { if (!$('busca').contains(e.target)) $('achados'
 filtros(); dica();
 $('nome').value = localStorage.getItem('nome') ?? '';
 if (localStorage.getItem('codigo')) { $('codigo').value = localStorage.getItem('codigo'); $('lembrar').checked = true; $('acesso').requestSubmit(); }
-lerBase().then(pintar).catch(e => { console.error(e); $('dica').textContent = 'Não consegui carregar os pontos. Atualize a página.'; });
+lerBase().then(() => { pintar(); if (codigo) recentes(); }).catch(e => { console.error(e); $('dica').textContent = 'Não consegui carregar os pontos. Atualize a página.'; });
 setInterval(() => { if (!document.hidden) pintar(); }, 60000);   // os temporários vencem
 if (testar) window.teste = { mapa, base, avisos: () => avisos, tela: () => naTela, atual: () => atual, ruaEm };

@@ -38,6 +38,10 @@ form label{display:block;margin:10px 0}.linha{display:flex;gap:8px;align-items:c
 #lista{list-style:none;margin:0;padding:0}
 #lista button{width:100%;text-align:left;background:none;padding:8px 6px}#lista button:hover{background:#22303d}
 #lista small{display:block;color:#a9b8c6}
+#lista .dia{margin:14px 0 2px;padding:0 6px;font-weight:700;font-size:14px}#lista .dia:first-child{margin-top:4px}
+#lista i{font-style:normal;font-size:13px;color:#ffb3b3;margin-left:8px}
+#lista .rua{color:#eef3f7}.rua:empty{display:none!important}
+#mais{width:100%;margin-top:8px}
 #dica,#recado{position:absolute;left:calc((100% - 360px)/2);transform:translateX(-50%);margin:0;padding:9px 16px;background:#0b1118ee;border-radius:11px;max-width:calc(100% - 400px)}
 #dica{top:14px;pointer-events:none}#dica:empty{display:none}
 #recado{bottom:40px;display:flex;gap:14px;align-items:center}
