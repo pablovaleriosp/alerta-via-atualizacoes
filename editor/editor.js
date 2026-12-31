@@ -101,12 +101,14 @@ function desenhar(p, apagado) {
   return c;
 }
 
-/** Uma ponta que sai de trás da figura, para onde vai o carro. Na rua de mão dupla, uma de cada lado. */
+/** Uma seta fina que sai da figura, para onde vai o carro. Na rua de mão dupla, uma de cada lado. */
 function desenharSeta(dupla) {
   const l = 124, c = document.createElement('canvas'); c.width = c.height = l; c.style.width = c.style.height = '62px';
-  const g = c.getContext('2d'); g.fillStyle = dupla ? '#b27d00' : '#e02b2b';
-  const ponta = (a, b) => { g.beginPath(); g.moveTo(l * .5, a); g.lineTo(l * .68, b); g.lineTo(l * .32, b); g.fill(); };
-  ponta(0, l * .3); if (dupla) ponta(l, l * .7);
+  const g = c.getContext('2d'); g.lineCap = g.lineJoin = 'round'; g.translate(l / 2, l / 2);
+  for (let n = 0; n < (dupla ? 2 : 1); n++, g.rotate(Math.PI)) for (const [cor, largura] of [['#fff', 11], [dupla ? '#8a5f00' : '#d32626', 5.5]]) {
+    g.strokeStyle = cor; g.lineWidth = largura;
+    g.beginPath(); g.moveTo(0, -28); g.lineTo(0, -56); g.moveTo(-10, -45); g.lineTo(0, -56); g.lineTo(10, -45); g.stroke();
+  }
   return c;
 }
 
