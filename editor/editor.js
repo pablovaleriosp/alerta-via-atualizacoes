@@ -290,7 +290,7 @@ const noSatelite = p => `https://www.google.com/maps/@?api=1&map_action=map&cent
 function montar() {
   const p = atual, t = TIPOS[p.tipo], lombada = elevacao(p), rua = maoDupla(p), a = avisos.get(p.id);
   $('titulo').textContent = novo ? 'Novo ponto' : `${t.figura} ${t.nome}`.trim();
-  $('origem').textContent = novo ? 'Escolha o que é e confira a direção.' : a ? `${a.apagado ? 'Excluído' : 'Marcado'}${a.autor ? ' por ' + a.autor : ''} em ${quando(a.visto)}.` : p.id[0] === 'd' ? 'Da lista oficial do DER-SP.' : 'Da base inicial (OpenStreetMap).';
+  $('origem').textContent = novo ? 'Escolha o que é e confira a direção.' : a ? `${a.apagado ? 'Excluído' : 'Marcado'}${a.autor ? ' por ' + a.autor : ''} em ${quando(a.visto)}.` : p.id[0] === 'd' ? 'Da lista oficial do DER-SP.' : p.id.startsWith('cet') ? 'Da lista oficial da CET, de São Paulo.' : 'Da base inicial (OpenStreetMap).';
   mostrarKm();
   $('na_rua').href = naRua(p); $('no_satelite').href = noSatelite(p);
   opcoes('tipos', NOMES.map(n => [`${TIPOS[n].figura} ${TIPOS[n].nome}`.trim(), p.tipo === n, () => mudarTipo(n)]));
