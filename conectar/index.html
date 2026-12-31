@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Conectar ao grupo do Alerta Via</title>
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<style>
+body{margin:0;min-height:100vh;display:grid;place-content:center;gap:18px;padding:24px;text-align:center;background:#0b1118;color:#fff;font:18px/1.5 system-ui,sans-serif}
+h1{margin:0}a{background:#2fd6c3;color:#00201c;font-weight:700;padding:16px 28px;border-radius:16px;text-decoration:none}
+p{margin:0;color:#b4c3d0;max-width:26em}
+</style>
+</head>
+<body>
+<h1>Conectar ao grupo</h1>
+<a id="abrir" hidden>Abrir no Alerta Via</a>
+<p id="texto">Na multimídia, abra o menu, toque em Grupo e em Conectar pelo celular. Depois aponte a câmera deste celular para o QR Code.</p>
+<script>
+const c = location.hash.slice(1);
+if (/^[A-Za-z0-9_-]{43}$/.test(c)) {
+  const a = document.getElementById('abrir'); a.hidden = false;
+  a.href = `intent://conectar/${c}#Intent;scheme=alertavia;package=br.alertavia.app;end`;
+  document.getElementById('texto').textContent = 'Toque no botão. Se nada acontecer, atualize o Alerta Via neste celular e leia o QR Code de novo.';
+}
+</script>
+</body>
+</html>
